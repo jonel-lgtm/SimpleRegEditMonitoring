@@ -33,3 +33,5 @@ foreach ($P in $PathsToWatch) {
         Write-Host "SKIPPING: $P (Path does not exist on this machine)" -ForegroundColor Yellow
     }
 }
+
+
