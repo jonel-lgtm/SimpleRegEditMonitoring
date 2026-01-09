@@ -1,0 +1,35 @@
+
+Get-EventSubscriber -SourceIdentifier "Watcher_*" -ErrorAction SilentlyContinue | Unregister-Event
+Get-EventSubscriber -SourceIdentifier "RegistryWatcher" -ErrorAction SilentlyContinue | Unregister-Event
+
+# 1. DEFINE PATHS: Use an array so we don't overwrite the variable
+$Hive = "HKEY_LOCAL_MACHINE"
+$PathsToWatch = @(
+    "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
+    "System\\CurrentControlSet\\Services"
+    "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon"
+)
+
+# 2. LOOP AND REGISTER
+foreach ($P in $PathsToWatch) {
+    # Test if the path exists first to avoid "Not Found" errors
+    $TestPath = "HKLM:\" + $P.Replace("\\", "\")
+    if (Test-Path $TestPath) {
+        
+        $ID = "This Location_" + ($P -split "\\\\")[-1]
+        $Query = "SELECT * FROM RegistryKeyChangeEvent WHERE Hive='$Hive' AND KeyPath='$P'"
+
+        # Register using the correct Namespace (root\default)
+        Register-CimIndicationEvent -Query $Query `
+                                    -Namespace "root\default" `
+                                    -SourceIdentifier $ID `
+                                    -Action {
+            $DateTime = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+           Write-Host "[!] ALERT: Change detected in $($Event.SourceIdentifier) on $DateTime" -ForegroundColor Red
+        }
+        Write-Host "Monitoring: $P" -ForegroundColor Green
+    } 
+    else {
+        Write-Host "SKIPPING: $P (Path does not exist on this machine)" -ForegroundColor Yellow
+    }
+}
